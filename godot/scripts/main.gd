@@ -63,6 +63,10 @@ func _ready() -> void:
 		if a.begins_with("--exportar-modelo="):
 			_exportar_modelo(a.substr(18))
 			return
+		if a.begins_with("--retrato="):
+			# estudio de fotos para el ícono (tools/icono.sh): Pip solo, sin casa ni interfaz
+			add_child(load("res://scripts/retrato.gd").new(a.substr(10)))
+			return
 	# 1) primero la pantalla negra de la intro (el arranque pesado ocurre detrás, sin que se note)
 	var capa_intro := CanvasLayer.new()
 	capa_intro.layer = 50
@@ -89,6 +93,9 @@ func _ready() -> void:
 	Estado.subio_nivel.connect(_subio_nivel)
 	Estado.cambio.connect(_revisar_forma)
 	Pagos.compra_lista.connect(_compra_lista)
+	Pagos.precios_listos.connect(func():
+		if hud.hoja_tipo == "tienda":
+			hud._armar_tarjetas())
 	aplicar_ajustes()
 	# 3) se preparan los sombreadores (todavía en negro) y recién entonces corre la intro, sin el 3D detrás:
 	#    así la animación nioro va fluida
@@ -737,7 +744,7 @@ func _compra_lista(id: String, n: int) -> void:
 	Sfx.play("chest")
 	if n > 0:
 		fx.volar(hud.size * 0.5, hud.pos_bellotas(), 16)
-		hud.toast(L.f("+%d bellotas (compra de prueba)", [n]), UI.MENTA)
+		hud.toast(L.f("+%d bellotas (compra de prueba)", [n]) if Pagos.MODO_PRUEBA else L.f("+%d bellotas", [n]), UI.MENTA)
 	if id == "capibara_permanente":
 		hud.toast("¡La capibara es tuya para siempre!", UI.MENTA)
 		_revisar_forma()

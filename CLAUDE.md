@@ -24,7 +24,7 @@ El dueño habla **español**: responde siempre en español, claro y sin tecnicis
 - La lista de ideas está en `docs/LISTA.md`: marcar `[x]` lo que se termina. El dueño elige qué sigue.
 - Al terminar un cambio: push → esperar "Compilar Pocket Pip" en verde → **crear el PR a `main` y fusionarlo**
   (el dueño lo autorizó). En `main` se publica el release `latest` con `PocketPip.apk`.
-- Versión de prueba: compras simuladas gratis (`Pagos.MODO_PRUEBA`). Plan de Google Play en `docs/PAGOS.md`.
+- Versión de prueba (APK de GitHub): compras simuladas gratis (`Pagos.MODO_PRUEBA`). Google Play: `docs/google_play.md`.
 - Nunca subir llaves ni contraseñas (el repo es público). La firma vive en Secrets o en la caché de Actions.
 - Nada de identificadores de modelo en commits, PR ni código.
 
@@ -71,3 +71,10 @@ El dueño habla **español**: responde siempre en español, claro y sin tecnicis
   correr los ojos, mirar las capturas de Pip y de la capibara, y subir (PR + fusionar). Las versiones con nombre
   están en la colección `versiones`.
 - Sonidos y música en `godot/audio/` (de Star Nova y Color Flow, del mismo dueño).
+- **Ícono**: `bash godot/tools/icono.sh <godot> <carpeta>` renderiza a Pip (`scripts/retrato.gd`, modo
+  `--retrato=CARPETA`: luces de retrato, fondo transparente, pose fija con `PipModel.cara_fija`) y
+  `python3 godot/tools/icono.py <carpeta>/render <vista.png>` arma `docs/play/icono_512.png`,
+  `docs/play/grafico_1024x500.png` y `godot/icono/` (192, adaptable frente/fondo/monocromo, usados en los presets).
+- **Google Play**: `.github/workflows/play.yml` compila el `.aab` (preset "Android Play", marca `play`) y lo sube
+  con los Secrets. `pagos.gd` cobra de verdad solo en ese paquete (complemento GodotGooglePlayBilling 3.3 que el
+  flujo descarga a `addons/`); en todo lo demás `Pagos.MODO_PRUEBA` = compras gratis. Guía: `docs/google_play.md`.

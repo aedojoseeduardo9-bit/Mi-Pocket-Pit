@@ -63,6 +63,14 @@ jobs:
         with:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
+      - name: Librerías de Android (caché de Gradle)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-play-${{ env.GODOT_VERSION }}-v1
+
       - name: Preparar Godot (SDK, plantilla de Gradle)
         run: |
           echo "GODOT=$(ls ~/godot/Godot_v*_linux.x86_64)" >> "$GITHUB_ENV"
@@ -78,9 +86,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p pago && cd pago
-          gh release view --repo godot-sdk-integrations/godot-google-play-billing --json tagName,name,assets \
-            --jq '"versión: " + .tagName + " · " + .name, (.assets[].name)' | tee ../pago_version.txt
-          gh release download --repo godot-sdk-integrations/godot-google-play-billing --pattern "*.zip"
+          # versión fija (probada): 3.3.0 = Google Play Billing Library 9
+          V=3.3.0
+          echo "versión: $V" | tee ../pago_version.txt
+          for i in 1 2 3; do gh release download "$V" --repo godot-sdk-integrations/godot-google-play-billing --pattern "*.zip" --clobber && break; sleep 20; done
           for z in *.zip; do unzip -q -o "$z" -d x; done
           find x | sort > ../pago_arbol.txt
           CFG="$(find x -name plugin.cfg | head -1)"
@@ -137,9 +146,15 @@ jobs:
           cd godot
           mkdir -p build/play
           timeout 600 "$GODOT" --headless --path . --import > /dev/null 2>&1 || true
-          # la plantilla de Gradle se instala junto con la exportación (sola, Godot no se cierra)
-          timeout 1500 "$GODOT" --headless --path . --install-android-build-template \
-            --export-release "Android Play" build/play/PocketPip.aab 2>&1 | tee build/play.log
+          # la plantilla de Gradle se instala junto con la exportación (sola, Godot no se cierra).
+          # Reintentos: a veces el servidor de librerías (Maven Central) responde "demasiadas solicitudes".
+          for i in 1 2 3; do
+            timeout 1500 "$GODOT" --headless --path . --install-android-build-template \
+              --export-release "Android Play" build/play/PocketPip.aab 2>&1 | tee build/play.log
+            [ -s build/play/PocketPip.aab ] && break
+            grep -aq "429\|Too Many Requests\|Could not GET\|Could not resolve" build/play.log || break
+            echo "::warning::Servidor de librerías ocupado: reintento $i en 60 s"; sleep 60
+          done
           if [ ! -s build/play/PocketPip.aab ]; then
             echo "::error::No se pudo exportar el .aab"
             grep -aiE "error|failed|what went wrong|exception" build/play.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:300}"; done

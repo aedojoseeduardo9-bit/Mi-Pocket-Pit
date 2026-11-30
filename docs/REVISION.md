@@ -17,6 +17,18 @@
   decoración de la habitación anterior y se podía probar en la nueva). Ahora no se puede deslizar con paneles o
   ventanas abiertas, y si Pip viaja, el panel de Decorar se cierra.
 - [x] "Pelota" desde Juegos no aparecía si Pip ya iba caminando.
+- [x] Al paquete APK le faltaba el permiso de vibración.
+### Google Play
+- [x] Paquete de Play (`PocketPip.aab`, id `nioro.pocket.pip`, API 36) con `.github/workflows/play.yml`
+  (reintenta si el servidor de librerías está ocupado y guarda las librerías en caché).
+- [x] Compras reales con el complemento oficial GodotGooglePlayBilling 3.3: precio local de Google, cada compra se
+  entrega una sola vez (se anota su comprobante), compras pendientes, compras que quedaron a medias se entregan al
+  abrir. La APK de GitHub sigue en modo prueba (compras gratis).
+- [x] Ficha: textos, capturas, gráfico destacado y política de privacidad (`docs/play/`, `docs/privacidad.md`).
+### Ícono nuevo
+- [x] Pip renderizado en 3D con luces de retrato (`scripts/retrato.gd` + `tools/icono.sh`), esferas finas y
+  fondo transparente; `tools/icono.py` arma el ícono de la tienda, el ícono adaptable de Android (frente, fondo y
+  silueta para íconos temáticos) y el gráfico destacado. Revisado a 48 píxeles, en círculo y cuadrado redondeado.
 
 ## Versión 0.6.2
 - [x] **Pip desaparecía al pasar a la cocina** (y volvía al jugar a la pelota). Pasaba si Pip estaba durmiendo o
