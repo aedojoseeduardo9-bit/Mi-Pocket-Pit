@@ -63,6 +63,10 @@ func _ready() -> void:
 		if a.begins_with("--exportar-modelo="):
 			_exportar_modelo(a.substr(18))
 			return
+		if a.begins_with("--retrato="):
+			# estudio de fotos para el ícono (tools/icono.sh): Pip solo, sin casa ni interfaz
+			add_child(load("res://scripts/retrato.gd").new(a.substr(10)))
+			return
 	# 1) primero la pantalla negra de la intro (el arranque pesado ocurre detrás, sin que se note)
 	var capa_intro := CanvasLayer.new()
 	capa_intro.layer = 50
@@ -89,6 +93,9 @@ func _ready() -> void:
 	Estado.subio_nivel.connect(_subio_nivel)
 	Estado.cambio.connect(_revisar_forma)
 	Pagos.compra_lista.connect(_compra_lista)
+	Pagos.precios_listos.connect(func():
+		if hud.hoja_tipo == "tienda":
+			hud._armar_tarjetas())
 	aplicar_ajustes()
 	# 3) se preparan los sombreadores (todavía en negro) y recién entonces corre la intro, sin el 3D detrás:
 	#    así la animación nioro va fluida
@@ -233,6 +240,30 @@ func _objetivo_camara() -> void:
 		cam_mira_obj = c - Vector3(0, d * 0.24, 0)
 
 func _process(dt: float) -> void:
+	var _t0 := Time.get_ticks_usec()
+	_proceso(dt)
+	Cronometro.sumar("main", Time.get_ticks_usec() - _t0)
+
+## Ahorro de batería: lo que más gasta es dibujar. Con el dedo en la pantalla, viajando, jugando o en la intro se
+## dibujan 60 cuadros por segundo; con Pip tranquilo, 30 (se ve igual de suave); durmiendo, 20.
+## Se puede apagar en Ajustes. El código del juego en sí usa menos de 0,5 ms por cuadro.
+var _t_toque := 0.0
+var _fps_actual := -1
+
+func _ahorro() -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_t_toque = tiempo
+	var tope := 60 if int(Estado.cfg("calidad")) >= 1 else 30
+	var obj := tope
+	if Estado.cfg("ahorro") and not (hud and hud.juego != null) and not (modo in ["intro", "viaje", "pelota", "baile", "ducha"]) \
+			and tiempo - _t_toque > 4.0 and not (hud and hud.modal != null and tiempo - _t_toque < 8.0):
+		obj = mini(tope, 20 if modo == "dormir" else 30)
+	if obj != _fps_actual:
+		_fps_actual = obj
+		Engine.max_fps = obj
+
+func _proceso(dt: float) -> void:
+	_ahorro()
 	if not listo or (hud and hud.juego != null):
 		return   # cargando, o con un minijuego abierto (el 3D no se dibuja)
 	tiempo += dt
@@ -247,7 +278,9 @@ func _process(dt: float) -> void:
 	cam.position = cam_pos + vaiven
 	cam.look_at(cam_mira)
 	pip.feliz = Estado.animo() / 100.0
+	var _tp := Time.get_ticks_usec()
 	pip.animate(dt)
+	Cronometro.sumar("pip", Time.get_ticks_usec() - _tp)
 	_noche_k = move_toward(_noche_k, 1.0 if luz_apagada else 0.0, dt * 1.6)
 	_aplicar_noche()
 	match modo:
@@ -341,6 +374,9 @@ func ir_a(i: int) -> void:
 		_tw_luz.kill()
 	if modo in ["pelota", "baile", "ducha"]:
 		_terminar_actividad()
+	# el panel de decorar es de la habitación actual: se cierra al irse (si no, probaba cosas en la otra)
+	if hud.hoja != null and hud.hoja_tipo == "decorar":
+		hud.cerrar_panel(true)
 	var desde := hab
 	hab = i
 	Estado.d.habitacion = i
@@ -404,7 +440,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			pip.mirar_a = null
 			var corto := tiempo - _t0 < 0.35 and _arrastre < 18.0
 			var dx: float = e.position.x - _p0.x
-			if _zona == "" and absf(dx) > 140.0 and absf(dx) > absf(e.position.y - _p0.y) * 1.5 and modo in ["juego", "dormir"]:
+			if _zona == "" and absf(dx) > 140.0 and absf(dx) > absf(e.position.y - _p0.y) * 1.5 and modo in ["juego", "dormir"] \
+					and hud.hoja == null and hud.modal == null:
 				ir_a(clampi(hab + (-1 if dx > 0 else 1), 0, 3))
 			elif corto and _zona != "" and modo in ["juego", "dormir", "ducha"]:
 				_tocar(_zona, e.position)
@@ -707,7 +744,7 @@ func _compra_lista(id: String, n: int) -> void:
 	Sfx.play("chest")
 	if n > 0:
 		fx.volar(hud.size * 0.5, hud.pos_bellotas(), 16)
-		hud.toast(L.f("+%d bellotas (compra de prueba)", [n]), UI.MENTA)
+		hud.toast(L.f("+%d bellotas (compra de prueba)", [n]) if Pagos.MODO_PRUEBA else L.f("+%d bellotas", [n]), UI.MENTA)
 	if id == "capibara_permanente":
 		hud.toast("¡La capibara es tuya para siempre!", UI.MENTA)
 		_revisar_forma()
@@ -729,10 +766,10 @@ func aplicar_ajustes() -> void:
 	var q := int(Estado.cfg("calidad"))
 	sol.shadow_enabled = q >= 1
 	sol.shadow_blur = 1.5
-	env.glow_enabled = q >= 1
+	env.glow_enabled = q >= 2   # el brillo cuesta varias pasadas extra por cuadro: solo en calidad Alta
 	get_viewport().msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
 	get_viewport().scaling_3d_scale = 1.0 if q >= 1 else 0.75
-	Engine.max_fps = 60 if q >= 1 else 30
+	_fps_actual = -1   # el ahorro de batería decide los cuadros por segundo (ver _ahorro)
 	# calidad baja = lo más liviano posible (modo seguro): sin sombras ni brillo, mapa de sombras chico
 	RenderingServer.directional_shadow_atlas_set_size(4096 if q >= 2 else (2048 if q == 1 else 1024), true)
 	var idioma := str(Estado.cfg("idioma"))

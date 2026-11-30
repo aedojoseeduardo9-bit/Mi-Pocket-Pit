@@ -115,6 +115,11 @@ func _dibujar_dock() -> void:
 
 # ---------------- barra de arriba ----------------
 func _process(dt: float) -> void:
+	var _t0 := Time.get_ticks_usec()
+	_proceso(dt)
+	Cronometro.sumar("hud", Time.get_ticks_usec() - _t0)
+
+func _proceso(dt: float) -> void:
 	_pulso += dt
 	_revisar_niveles()
 	var cambio := false
@@ -528,7 +533,7 @@ func _dibujar_hoja() -> void:
 	UI._sb(hoja, Rect2(Vector2(hoja.size.x * 0.5 - 40, 12), Vector2(80, 8)), Color(UI.CAFE2, 0.25), 4)
 	UI.texto(hoja, Vector2(30, 58), _titulo_hoja(), 36, UI.CAFE, 700, false)
 	if hoja_tipo == "tienda":
-		UI.texto(hoja, Vector2(hoja.size.x * 0.5, 110), "Versión de prueba: las compras no cobran nada", 20, UI.MENTA.darkened(0.2), 600)
+		UI.texto(hoja, Vector2(hoja.size.x * 0.5, 110), "Versión de prueba: las compras no cobran nada" if Pagos.MODO_PRUEBA else "Pagos seguros con Google Play · sin anuncios", 20, UI.MENTA.darkened(0.2), 600)
 	if hoja_tipo == "ajustes":
 		_dibujar_ajustes()
 
@@ -718,7 +723,13 @@ func _jugar(id: String) -> void:
 	if id == "pelota":
 		cerrar_panel()
 		if main.hab != 2:
-			await main.ir_a(2)
+			main.ir_a(2)
+		# espera a que Pip llegue al patio (antes, si ya iba viajando, la pelota no aparecía)
+		var t0 := Time.get_ticks_msec()
+		while (main.modo == "viaje" or main.hab != 2) and Time.get_ticks_msec() - t0 < 6000:
+			await get_tree().process_frame
+			if main.hab != 2 and main.modo != "viaje":
+				main.ir_a(2)
 		main.jugar_pelota()
 		return
 	if Estado.nec("energia") < 10.0:
@@ -750,7 +761,7 @@ func _armar_tienda(W: float, csz: Vector2) -> void:
 		var t := _tarjeta(Vector2(ancho, 250))
 		t.icono = "regalo" if e.id == "pack_inicio" else "capibara"
 		t.nombre = Estado.nombre(e)
-		t.precio_txt = str(e.precio)
+		t.precio_txt = Pagos.precio(str(e.id))
 		t.color = Color("#ffe1ec") if e.id == "pack_inicio" else Color("#f3e3cf")
 		t.color_icono = UI.ROSA
 		t.cinta = "¡Oferta!" if e.id == "pack_inicio" else "Para siempre"
@@ -761,7 +772,7 @@ func _armar_tienda(W: float, csz: Vector2) -> void:
 		var t := _tarjeta(Vector2(ancho, 230))
 		t.icono = "bellota"
 		t.nombre = L.f("%s bellotas", [_fmt(int(p.bellotas))])
-		t.precio_txt = str(p.precio)
+		t.precio_txt = Pagos.precio(str(p.id))
 		t.color = Color("#ffe9c9")
 		var tag := str(p.get("tag", ""))
 		t.cinta = {"popular": "Más popular", "mejor": "Mejor valor"}.get(tag, tag)
@@ -887,6 +898,7 @@ func _armar_ajustes() -> void:
 		["Gráficos", "calidad", [["Baja", 0], ["Media", 1], ["Alta", 2]]],
 		["Idioma", "idioma", [["Español", "es"], ["English", "en"]]],
 		["Vibración", "vibrar", [["No", false], ["Sí", true]]],
+		["Ahorro de batería", "ahorro", [["No", false], ["Sí", true]]],
 	]
 	for f in filas:
 		var fila := Control.new()
@@ -1193,14 +1205,14 @@ func _confirmar_compra(id: String) -> void:
 			UI.texto(card, Vector2(card.size.x * 0.5 + 60, 160), _fmt(int(p.bellotas)), 48, UI.CAFE, 700)
 		else:
 			UI.icono(card, "capibara", Vector2(card.size.x * 0.5, 160), 130)
-		UI.texto(card, Vector2(card.size.x * 0.5, 252), L.f("Precio en Google Play: %s", [str(p.precio)]), 22, UI.CAFE2, 500)
-		UI.texto(card, Vector2(card.size.x * 0.5, 290), "Prueba: no se cobra nada", 24, UI.MENTA.darkened(0.15), 700))
+		UI.texto(card, Vector2(card.size.x * 0.5, 252), L.f("Precio en Google Play: %s", [Pagos.precio(id)]), 22, UI.CAFE2, 500)
+		UI.texto(card, Vector2(card.size.x * 0.5, 290), "Prueba: no se cobra nada" if Pagos.MODO_PRUEBA else "Pago seguro con Google Play", 24, UI.MENTA.darkened(0.15), 700))
 	var no := UI.Boton.new("", "Cancelar", Color.WHITE, Vector2(220, 84))
 	no.color_icono = UI.CAFE2
 	no.tam_texto = 24
 	no.position = Vector2(card.size.x * 0.5 - 236, card.size.y - 112)
 	no.presionado.connect(cerrar_modal)
-	var si := UI.Boton.new("check", "Comprar gratis", UI.MENTA, Vector2(260, 84))
+	var si := UI.Boton.new("check", "Comprar gratis" if Pagos.MODO_PRUEBA else "Comprar", UI.MENTA, Vector2(260, 84))
 	si.color_icono = Color.WHITE
 	si.tam_texto = 24
 	si.position = Vector2(card.size.x * 0.5 - 4, card.size.y - 112)

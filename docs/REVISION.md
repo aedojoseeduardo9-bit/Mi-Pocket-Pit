@@ -1,5 +1,35 @@
 # Pocket Pip — revisión de errores
 
+## Versión 0.7 — Etapa 4 (antes de Google Play): batería, software y errores
+### Medición
+- Cronómetro por partes (`scripts/cronometro.gd`, modo `OJOS_GALERIA=medir`): el código del juego (Pip, casa,
+  interfaz, estado) usa **menos de 0,5 ms por cuadro**. Lo que gasta batería es **dibujar** (tarjeta gráfica).
+### Batería
+- [x] **Cuadros por segundo según lo que pasa** (Ajustes → "Ahorro de batería", activado por defecto): 60 con el
+  dedo en la pantalla, viajando, jugando, con ventanas recién abiertas o en la intro; 30 con Pip tranquilo (se ve
+  igual de suave); 20 durmiendo. Dibujar la mitad de cuadros es, aprox., la mitad del gasto de la tarjeta gráfica
+  cuando nadie toca la pantalla.
+- [x] El brillo de luces (glow) solo en calidad Alta: en Media costaba varias pasadas extra por cuadro.
+- [x] En segundo plano Android detiene el juego; la partida se guarda al salir.
+### Errores corregidos
+- [x] Atrasar el reloj del teléfono permitía volver a reclamar el regalo diario.
+- [x] Con el panel de Decorar abierto, deslizar arriba cambiaba de habitación con el panel abierto (mostraba la
+  decoración de la habitación anterior y se podía probar en la nueva). Ahora no se puede deslizar con paneles o
+  ventanas abiertas, y si Pip viaja, el panel de Decorar se cierra.
+- [x] "Pelota" desde Juegos no aparecía si Pip ya iba caminando.
+- [x] Al paquete APK le faltaba el permiso de vibración.
+### Google Play
+- [x] Paquete de Play (`PocketPip.aab`, id `nioro.pocket.pip`, API 36) con `.github/workflows/play.yml`
+  (reintenta si el servidor de librerías está ocupado y guarda las librerías en caché).
+- [x] Compras reales con el complemento oficial GodotGooglePlayBilling 3.3: precio local de Google, cada compra se
+  entrega una sola vez (se anota su comprobante), compras pendientes, compras que quedaron a medias se entregan al
+  abrir. La APK de GitHub sigue en modo prueba (compras gratis).
+- [x] Ficha: textos, capturas, gráfico destacado y política de privacidad (`docs/play/`, `docs/privacidad.md`).
+### Ícono nuevo
+- [x] Pip renderizado en 3D con luces de retrato (`scripts/retrato.gd` + `tools/icono.sh`), esferas finas y
+  fondo transparente; `tools/icono.py` arma el ícono de la tienda, el ícono adaptable de Android (frente, fondo y
+  silueta para íconos temáticos) y el gráfico destacado. Revisado a 48 píxeles, en círculo y cuadrado redondeado.
+
 ## Versión 0.6.2
 - [x] **Pip desaparecía al pasar a la cocina** (y volvía al jugar a la pelota). Pasaba si Pip estaba durmiendo o
   yendo a la cama: la animación de despertar lo devolvía al centro del cuarto 0,6 s después y pisaba el viaje, así

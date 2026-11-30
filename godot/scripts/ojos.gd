@@ -21,6 +21,8 @@ func _esperar(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
 func foto(nombre: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return   # medición sin pantalla: no hay fotos
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	n += 1
@@ -452,6 +454,7 @@ func _correr() -> void:
 	main.apagar_luz(false)
 	await _esperar(1.0)
 	await _prueba_dormir_y_viajar()
+	await _prueba_ahorro()
 	_terminar()
 
 func _terminar() -> void:
@@ -512,6 +515,9 @@ func _galeria() -> void:
 			await foto("regalo_nivel_%d" % n)
 		main.hud.cerrar_modal()
 		return
+	if OS.get_environment("OJOS_GALERIA") == "ficha":
+		await _ficha()
+		return
 	if OS.get_environment("OJOS_GALERIA") == "dormir":
 		await _prueba_dormir_y_viajar()
 		return
@@ -520,7 +526,19 @@ func _galeria() -> void:
 			await _ir(i)
 			await _esperar(1.2)
 			informe.append(_medir(Casa.HABS[i]))
+			informe.append(await _cpu(Casa.HABS[i] + " quieto", 3.0))
 			await foto("luz_%d" % i)
+		main.pip.hacer("celebrar")
+		informe.append(await _cpu("haciendo algo", 1.5))
+		main.hud._jugar("cohete")
+		await _esperar(3.0)
+		informe.append(await _cpu("minijuego", 2.0))
+		main.hud.juego.terminado.emit("cohete", 0, 0)
+		await _esperar(0.5)
+		main.apagar_luz(true)
+		await _esperar(2.0)
+		informe.append(await _cpu("durmiendo", 3.0))
+		informe.append("CUADROS objetivo: %d por segundo" % Engine.max_fps)
 		return
 	if OS.get_environment("OJOS_GALERIA") == "sombras":
 		for i in [1, 0, 2, 3]:
@@ -617,3 +635,136 @@ func _prueba_dormir_y_viajar() -> void:
 		ok(absf(pp.x - main.casa.centro(0)) < 0.05 and absf(pp.y) < 0.05 and absf(pp.z) < 0.05 and main.hab == 0,
 			"Pip dormido y vas a la cocina: llega a la cocina (%.2f, %.2f, %.2f)" % [pp.x, pp.y, pp.z])
 		await foto("dormir_y_cocina")
+
+## Tiempo de procesador por cuadro (ms, sin contar el dibujo) y cuadros dibujados por segundo.
+func _cpu(nombre: String, seg: float) -> String:
+	var suma := 0.0
+	var peor := 0.0
+	var n := 0
+	var f0 := Engine.get_frames_drawn()
+	Cronometro.reiniciar()
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(seg * 1000.0):
+		await get_tree().process_frame
+		var p := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		suma += p
+		peor = maxf(peor, p)
+		n += 1
+	var fps := (Engine.get_frames_drawn() - f0) / maxf(0.001, (Time.get_ticks_msec() - t0) / 1000.0)
+	var partes := ""
+	for k in Cronometro.tiempos:
+		partes += " %s=%.2f" % [k, Cronometro.tiempos[k] / 1000.0 / maxi(1, n)]
+	return "CPU %s: %.2f ms por cuadro (peor %.2f), %d cuadros/s | ms por cuadro:%s" % [nombre, suma / maxi(1, n), peor, int(fps), partes]
+
+## Ahorro de batería: tranquilo 30 cuadros/s, con el dedo 60, durmiendo 20; apagado en Ajustes = siempre 60.
+func _prueba_ahorro() -> void:
+	await _ir(1)
+	main._t_toque = -100.0
+	await _esperar(0.5)
+	ok(Engine.max_fps == 30, "ahorro de batería: Pip tranquilo a 30 cuadros/s (%d)" % Engine.max_fps)
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = Vector2(360, 200)
+	Input.parse_input_event(ev)
+	await _esperar(0.3)
+	ok(Engine.max_fps == 60, "ahorro de batería: con el dedo en la pantalla, 60 cuadros/s (%d)" % Engine.max_fps)
+	var ev2 := ev.duplicate()
+	ev2.pressed = false
+	Input.parse_input_event(ev2)
+	main._t_toque = -100.0
+	main.apagar_luz(true)
+	await _esperar(1.5)
+	ok(Engine.max_fps == 20, "ahorro de batería: durmiendo, 20 cuadros/s (%d)" % Engine.max_fps)
+	main.apagar_luz(false)
+	Estado.poner_cfg("ahorro", false)
+	await _esperar(0.3)
+	ok(Engine.max_fps == 60, "sin ahorro de batería: siempre 60 cuadros/s (%d)" % Engine.max_fps)
+	Estado.poner_cfg("ahorro", true)
+	await _esperar(1.0)
+
+
+## Capturas para la ficha de Google Play (correr con OJOS_RES=1080x1920 OJOS_GALERIA=ficha).
+func _ficha() -> void:
+	main.hud.mostrar_niveles = false
+	Estado.d.nivel = 12
+	for n in range(2, 13):
+		Estado._dar_regalos(n)
+	Estado.d.bellotas = 2480
+	for k in Estado.d.nec:
+		Estado.d.nec[k] = 82.0
+	main.hud.refrescar()
+	# 1. habitación con un traje exclusivo y decoración linda
+	Estado.poner_deco("habitacion", "cama", "arcoiris")
+	Estado.poner_deco("habitacion", "pared", "estrellas_durazno")
+	Estado.poner_deco("habitacion", "alfombra", "estrella")
+	Estado.poner_deco("habitacion", "lampara", "luna")
+	for s in Estado.cat.deco.habitacion:
+		main.casa.rearmar("habitacion", s)
+	_vestir({"cabeza": "corona_oro", "cuello": "bufanda_nova"})
+	await _ir(1)
+	main.pip.hacer("saludo")
+	await _esperar(1.2)
+	await foto("ficha_1_habitacion")
+	# 2. cocina comiendo
+	_vestir({"cabeza": "chef", "cuello": "bufanda_nova"})
+	await _ir(0)
+	await _esperar(0.8)
+	main.alimentar("fresa", Vector2(420, 1700))
+	await _esperar(1.0)
+	await foto("ficha_2_cocina")
+	# 3. armario con trajes
+	_vestir({"traje": "astronauta_nova"})
+	await _ir(1)
+	main.hud.abrir_panel("armario")
+	await _esperar(1.2)
+	await foto("ficha_3_armario")
+	main.hud.cerrar_panel()
+	# 4. patio con la pelota
+	_vestir({"cabeza": "gorra_azul", "ojos": "lentes_sol_rojo", "cuello": "bufanda_nova"})
+	Estado.poner_deco("patio", "arbol", "cerezo")
+	Estado.poner_deco("patio", "pasto", "primavera")
+	for s in Estado.cat.deco.patio:
+		main.casa.rearmar("patio", s)
+	await _ir(2)
+	main.jugar_pelota()
+	await _esperar(0.9)
+	main.toques_pelota = 12
+	await foto("ficha_4_patio")
+	while main.modo == "pelota":
+		await _esperar(0.2)
+	# 5. decorar
+	await _ir(3)
+	main.hud.abrir_panel("decorar")
+	await _esperar(1.2)
+	await foto("ficha_5_decorar")
+	main.hud.cerrar_panel()
+	await _esperar(0.6)
+	# 6. minijuego
+	Estado.d.skin["nave"] = "dorado"
+	main.hud._jugar("cohete")
+	var mj: Minijuego = main.hud.juego
+	await _esperar(2.4)
+	for k in 12:
+		if mj.ry > mj.size.y * 0.42:
+			mj.rv = -620.0
+		for r in mj.rocas:
+			r[1] = mj.ry
+		await _esperar(0.12)
+	mj.puntos = 23
+	await foto("ficha_6_cohete")
+	mj.fin = true
+	mj.terminado.emit("cohete", 0, 0)
+	await _esperar(0.5)
+	# 7. regalo de nivel
+	await _ir(1)
+	main.hud.abrir_regalo_nivel(10)
+	await _esperar(1.0)
+	await foto("ficha_7_regalo")
+	main.hud.cerrar_modal()
+	# 8. capibara
+	_vestir({"cabeza": "flor_rosa"})
+	Estado.d.capi_hasta = Time.get_unix_time_from_system() + 900.0
+	main._revisar_forma()
+	await _esperar(1.5)
+	await foto("ficha_8_capibara")

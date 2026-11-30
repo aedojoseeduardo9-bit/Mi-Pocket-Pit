@@ -70,6 +70,7 @@ var _car_k := 0.0
 var mirar_a = null        ## Vector3 global al que mira (el dedo), o null
 var _mira_k := 0.0
 var feliz := 0.5          ## 0..1 ánimo (cambia la cara en reposo)
+var cara_fija := {}        ## solo el ícono: fija ojos, boca, rubor, cabeza y brazos
 var mojado := 0.0
 var _pokes: Array = []
 var corriendo := 0.0      ## velocidad al ir de una habitación a otra
@@ -696,6 +697,19 @@ func animate(dt: float) -> void:
 		cola_wave *= 1.0 - 0.8 * k
 		oreja_x = lerpf(oreja_x, 0.35, k)
 		rubor += 0.15 * k
+
+	# pose fija: solo para el estudio de fotos del ícono (scripts/retrato.gd)
+	if not cara_fija.is_empty():
+		ojos = cara_fija.get("ojos", ojos)
+		boca = cara_fija.get("boca", boca)
+		rubor = cara_fija.get("rubor", rubor)
+		head_z = cara_fija.get("head_z", head_z)
+		neck_x = cara_fija.get("neck_x", neck_x)
+		arm_l = cara_fija.get("arm_l", arm_l)
+		arm_r = cara_fija.get("arm_r", arm_r)
+		arm_lz = cara_fija.get("arm_lz", arm_lz)
+		arm_rz = cara_fija.get("arm_rz", arm_rz)
+		blink_t = 9.0
 
 	if land_t > 0:
 		land_t -= dt

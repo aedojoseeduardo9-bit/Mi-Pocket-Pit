@@ -7,8 +7,9 @@ OUT="$(mkdir -p "${2:?falta la carpeta de salida}" && cd "$2" && pwd)"
 PROJ="$(cd "$(dirname "$0")/.." && pwd)"
 "$GODOT" --headless --path "$PROJ" --import > "$OUT/import.log" 2>&1
 export XDG_DATA_HOME="$OUT/datos"
-timeout 600 xvfb-run -a -s "-screen 0 720x1280x24" "$GODOT" --path "$PROJ" --rendering-driver opengl3 --audio-driver Dummy \
-  --resolution 720x1280 -- --ojos="$OUT" > "$OUT/juego.log" 2>&1
+RES="${OJOS_RES:-720x1280}"   # para las capturas de Google Play: OJOS_RES=1080x1920
+timeout 600 xvfb-run -a -s "-screen 0 ${RES}x24" "$GODOT" --path "$PROJ" --rendering-driver opengl3 --audio-driver Dummy \
+  --resolution "$RES" -- --ojos="$OUT" > "$OUT/juego.log" 2>&1
 CODE=$?
 [ -f "$OUT/report.txt" ] || { echo "FALLO: no hubo informe" > "$OUT/report.txt"; tail -40 "$OUT/juego.log" >> "$OUT/report.txt"; CODE=1; }
 if grep -hE "SCRIPT ERROR|Parse Error|Invalid call|Invalid access|Invalid assignment" "$OUT/juego.log" "$OUT/import.log" > "$OUT/errores.txt"; then

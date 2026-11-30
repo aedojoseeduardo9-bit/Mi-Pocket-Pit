@@ -153,7 +153,7 @@ para poder decir "hagamos el 4.12, 7.3 y 9.1".
 ## 11. Micropagos con Google Play (sin anuncios, nunca)
 - [x] 11.1 Tienda de bellotas: 5 paquetes ($990 a $19.990 CLP) + especiales — **en prueba se compran gratis**.
 - [x] 11.2 Todo pasa por `Pagos.gd`: cambiar a Google Play no toca el resto del juego.
-- [ ] 11.3 Conectar Google Play Billing (plugin oficial de Godot) y productos en Play Console.
+- [x] 11.3 Conectar Google Play Billing (plugin oficial de Godot) — falta crear los productos en Play Console.
 - [ ] 11.4 Verificar las compras (anti-trampas) y "Restaurar compras".
 - [ ] 11.5 Pase mensual "Club Nova" (bellotas diarias + ropa exclusiva del mes).
 - [x] 11.6 Pack de bienvenida (una vez) y etiquetas "Más popular" / "Mejor valor" (faltan paquetes de temporada).
@@ -172,7 +172,7 @@ para poder decir "hagamos el 4.12, 7.3 y 9.1".
 - [ ] 13.3 Visitas de personajes de Star Nova (Brío, la Lechuza).
 
 ## 14. Lanzamiento en Google Play
-- [ ] 14.1 Ficha de la tienda: ícono, 8 capturas, video, descripción (es/en/pt).
-- [ ] 14.2 Política de privacidad y formulario de "Familias" (apto para niños).
+- [x] 14.1 Ficha de la tienda: ícono 3D, 8 capturas, gráfico destacado, descripción (es/en) — falta video y pt.
+- [x] 14.2 Política de privacidad (`docs/privacidad.md`) — el formulario de "Familias" se llena en Play Console.
 - [ ] 14.3 Prueba interna → cerrada → abierta → producción.
-- [ ] 14.4 AAB firmado con la llave de subida (como Color Flow).
+- [x] 14.4 AAB firmado con la llave de subida (como Color Flow): `play.yml`, con los Secrets.
