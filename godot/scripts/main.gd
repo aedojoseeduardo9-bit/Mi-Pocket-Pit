@@ -335,8 +335,10 @@ func ir_a(i: int) -> void:
 		return
 	if i == hab or modo == "intro":
 		return
-	if modo == "dormir":
+	if modo == "dormir" or luz_apagada:
 		apagar_luz(false)
+	if _tw_luz and _tw_luz.is_valid():
+		_tw_luz.kill()
 	if modo in ["pelota", "baile", "ducha"]:
 		_terminar_actividad()
 	var desde := hab
@@ -353,7 +355,8 @@ func ir_a(i: int) -> void:
 	var x := casa.centro(i)
 	var dist := absf(x - pip.position.x)
 	var tw := create_tween()
-	tw.tween_property(pip, "position:x", x, clampf(0.55 + dist * 0.07, 0.6, 1.4)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# a la nueva habitación y al suelo (si venía de la cama también baja y se acerca)
+	tw.tween_property(pip, "position", Vector3(x, 0, 0), clampf(0.55 + dist * 0.07, 0.6, 1.4)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	pip.corriendo = 0.0
 	pip.yaw_obj = 0.0
@@ -530,6 +533,10 @@ func _efecto_comida(ef: String) -> void:
 			fx.emitir("estrella", pip_en_pantalla() + Vector2(0, -120), 8)
 
 # ---------------- habitación: dormir ----------------
+## Animación de ir a la cama o volver de ella: se cancela si Pip viaja a otra habitación (antes la vuelta al centro
+## del cuarto pisaba el viaje y Pip quedaba en el cuarto mientras la cámara se iba a la cocina).
+var _tw_luz: Tween
+
 func apagar_luz(on: bool) -> void:
 	if on == luz_apagada:
 		return
@@ -537,24 +544,26 @@ func apagar_luz(on: bool) -> void:
 	Estado.d.durmiendo = on
 	Estado.marcar()
 	Sfx.play("tic", 0.7)
+	if _tw_luz and _tw_luz.is_valid():
+		_tw_luz.kill()
 	if on:
 		modo = "dormir"
 		pip.yaw_obj = 0.0
 		var cama := Vector3(casa.centro(1), 0, 0) + casa.cama_pos + Vector3(0, casa.cama_alto, 0.15)
-		var tw := create_tween()
+		_tw_luz = create_tween()
 		pip.corriendo = 3.0
-		tw.tween_property(pip, "position", cama, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		await tw.finished
-		pip.corriendo = 0.0
-		if luz_apagada:
-			pip.dormir(true)
+		_tw_luz.tween_property(pip, "position", cama, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_tw_luz.tween_callback(func():
+			pip.corriendo = 0.0
+			if luz_apagada:
+				pip.dormir(true))
 	else:
 		pip.dormir(false)
 		if modo == "dormir":
 			modo = "juego"
-		var tw := create_tween()
-		tw.tween_interval(0.6)
-		tw.tween_property(pip, "position", Vector3(casa.centro(hab), 0, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_tw_luz = create_tween()
+		_tw_luz.tween_interval(0.6)
+		_tw_luz.tween_property(pip, "position", Vector3(casa.centro(hab), 0, 0), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		Estado.dar_xp(4)
 	_musica()
 	hud.refrescar()

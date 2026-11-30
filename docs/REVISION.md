@@ -1,5 +1,12 @@
 # Pocket Pip — revisión de errores
 
+## Versión 0.6.2
+- [x] **Pip desaparecía al pasar a la cocina** (y volvía al jugar a la pelota). Pasaba si Pip estaba durmiendo o
+  yendo a la cama: la animación de despertar lo devolvía al centro del cuarto 0,6 s después y pisaba el viaje, así
+  que Pip quedaba en el cuarto mientras la cámara se iba a la cocina. Además el viaje solo lo movía de lado (si venía
+  de la cama llegaba flotando a la altura de la cama). Ahora el viaje cancela la animación de la cama y lleva a Pip al
+  suelo de la nueva habitación. Prueba nueva en los ojos (dormido y yendo a dormir).
+
 ## Versión 0.6.1
 - [x] **Margarita gigante (flor blanca) tapaba el ojo** y la hojita llegaba a la nariz: estaba agrandada 2,3 veces en
   el mismo lugar de la flor chica. Ahora va al costado de la cabeza como pinche (en Pip y en la capibara).
