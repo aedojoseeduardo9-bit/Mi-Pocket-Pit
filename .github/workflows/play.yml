@@ -1,0 +1,204 @@
+# Pocket Pip para Google Play: compila el paquete .aab (preset "Android Play": id nioro.pocket.pip, Gradle, API 36,
+# pagos reales con el complemento oficial de Google Play Billing) y, en main, lo sube solo a Play Console.
+# Secrets del repositorio (Settings → Secrets and variables → Actions), ver docs/google_play.md:
+#   UPLOAD_KEYSTORE_B64        la llave de subida (.jks en base64)      UPLOAD_KEYSTORE_PASSWORD  su contraseña
+#   UPLOAD_KEYSTORE_ALIAS      (opcional) alias de la llave, por defecto "upload"
+#   PLAY_SERVICE_ACCOUNT_JSON  la llave JSON de la cuenta de servicio con permiso en Play Console
+# Variable opcional PLAY_TRACK: internal (por defecto), alpha (prueba cerrada), beta o production.
+# Sin la llave de subida igual se compila con una llave TEMPORAL (solo para revisar que todo funciona: ese .aab no
+# se sube a Play). En ramas el paquete queda en el release "play-rama"; en main en "play".
+name: Paquete para Google Play
+on:
+  push:
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+    inputs:
+      track:
+        description: "Pista de Play (internal, alpha, beta, production)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GODOT_VERSION: "4.7"
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      HAS_KEY: ${{ secrets.UPLOAD_KEYSTORE_B64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      REL: ${{ github.ref == 'refs/heads/main' && 'play' || 'play-rama' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot y plantillas de exportación (caché)
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-stable-v1
+
+      - name: Descargar Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          V="$GODOT_VERSION-stable"
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/$GODOT_VERSION.stable
+          curl -sSL -f -o g.zip "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_linux.x86_64.zip"
+          unzip -q g.zip -d ~/godot && rm g.zip
+          curl -sSL -f -o t.tpz "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_export_templates.tpz"
+          unzip -q t.tpz -d tpl && mv tpl/templates/* ~/.local/share/godot/export_templates/$GODOT_VERSION.stable/ && rm -rf t.tpz tpl
+
+      - name: Java 17 y Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - name: Preparar Godot (SDK, plantilla de Gradle)
+        run: |
+          echo "GODOT=$(ls ~/godot/Godot_v*_linux.x86_64)" >> "$GITHUB_ENV"
+          G="$(ls ~/godot/Godot_v*_linux.x86_64)"
+          S="$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres"
+          mkdir -p "$(dirname "$S")"; touch "$S"
+          echo "export/android/android_sdk_path = \"$ANDROID_HOME\"" >> "$S"
+          echo "export/android/java_sdk_path = \"$JAVA_HOME\"" >> "$S"
+          "$G" --headless --path godot --import > /dev/null 2>&1 || true
+          "$G" --headless --path godot --install-android-build-template 2>&1 | tail -5
+          ls godot/android/build | head -20
+
+      - name: Complemento de pagos de Google Play (oficial)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p pago && cd pago
+          gh release view --repo godot-sdk-integrations/godot-google-play-billing --json tagName,name,assets \
+            --jq '"versión: " + .tagName + " · " + .name, (.assets[].name)' | tee ../pago_version.txt
+          gh release download --repo godot-sdk-integrations/godot-google-play-billing --pattern "*.zip"
+          for z in *.zip; do unzip -q -o "$z" -d x; done
+          find x | sort > ../pago_arbol.txt
+          CFG="$(find x -name plugin.cfg | head -1)"
+          [ -n "$CFG" ] || { echo "::error::El complemento no trae plugin.cfg"; cat ../pago_arbol.txt | head -60; exit 1; }
+          D="$(dirname "$CFG")"; N="$(basename "$D")"
+          mkdir -p ../godot/addons && cp -r "$D" ../godot/addons/
+          printf '\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/%s/plugin.cfg")\n' "$N" >> ../godot/project.godot
+          echo "BILLING_ADDON=$N" >> "$GITHUB_ENV"
+          mkdir -p ../pago_doc
+          find x \( -name "*.gd" -o -name "*.cfg" -o -name "*.md" -o -name "*.txt" \) | while read -r f; do
+            cp "$f" "../pago_doc/$(echo "${f#x/}" | tr '/' '_')"; done
+          cp ../pago_arbol.txt ../pago_version.txt ../pago_doc/
+          (cd ../pago_doc && zip -q ../pago_doc.zip ./*)
+          echo "Complemento: $N"; cat ../pago_version.txt
+
+      - name: Llave de subida y número de versión
+        env:
+          KEY_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          KEY_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.UPLOAD_KEYSTORE_ALIAS }}
+        run: |
+          K="$RUNNER_TEMP/upload.jks"
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$K"; P="$KEY_PASS"; A="${KEY_ALIAS:-upload}"
+          else
+            echo "::warning::Sin UPLOAD_KEYSTORE_B64: se usa una llave TEMPORAL (este .aab no sirve para Play). Ver docs/google_play.md"
+            P="$(openssl rand -hex 16)"; A="upload"
+            keytool -genkeypair -keystore "$K" -storepass "$P" -keypass "$P" -alias "$A" -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Pocket Pip, O=nioro, C=CL"
+          fi
+          echo "::add-mask::$P"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$K"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$A"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$P"
+          } >> "$GITHUB_ENV"
+          N="${GITHUB_RUN_NUMBER}"
+          sed -i "s/^config\/build=.*/config\/build=$N/" godot/project.godot
+          # el número de versión de Play debe crecer siempre: minutos desde 1970
+          python3 - "$N" <<'PY'
+          import re, sys, time
+          n = sys.argv[1]
+          s = open("godot/export_presets.cfg").read()
+          a = s.index("[preset.1.options]")
+          parte = s[a:]
+          parte = re.sub(r"version/code=\d+", "version/code=%d" % (int(time.time()) // 60), parte, 1)
+          parte = re.sub(r'version/name="[^"]*"', 'version/name="0.7.%s"' % n, parte, 1)
+          open("godot/export_presets.cfg", "w").write(s[:a] + parte)
+          PY
+          grep -A12 "preset.1.options" godot/export_presets.cfg | grep version
+
+      - name: Exportar paquete de Play (.aab)
+        run: |
+          cd godot
+          mkdir -p build/play
+          "$GODOT" --headless --path . --import > /dev/null 2>&1 || true
+          "$GODOT" --headless --path . --export-release "Android Play" build/play/PocketPip.aab 2>&1 | tee build/play.log
+          if [ ! -s build/play/PocketPip.aab ]; then
+            echo "::error::No se pudo exportar el .aab"
+            grep -aiE "error|failed|what went wrong|exception" build/play.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:300}"; done
+            exit 1
+          fi
+          mkdir -p ../dist && cp build/play/PocketPip.aab ../dist/
+          [ "$HAS_KEY" = "true" ] || echo "LLAVE TEMPORAL: este paquete no se puede subir a Google Play" > ../dist/LEEME.txt
+          printf 'Nueva versión de Pocket Pip (compilación #%s).\n' "${GITHUB_RUN_NUMBER}" > ../dist/whatsnew-es-419
+          cp ../dist/whatsnew-es-419 ../dist/whatsnew-es-ES
+          printf 'New Pocket Pip version (build #%s).\n' "${GITHUB_RUN_NUMBER}" > ../dist/whatsnew-en-US
+          ls -la ../dist
+
+      - name: Guardar el paquete (release ${{ env.REL }})
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          F=""
+          [ -f dist/PocketPip.aab ] && F="$F dist/PocketPip.aab"
+          [ -f dist/LEEME.txt ] && F="$F dist/LEEME.txt"
+          [ -f pago_doc.zip ] && F="$F pago_doc.zip"
+          [ -f godot/build/play.log ] && F="$F godot/build/play.log"
+          [ -n "$F" ] || exit 0
+          gh release delete "$REL" --yes --cleanup-tag || true
+          gh release create "$REL" $F --prerelease --latest=false --target "$(git rev-parse HEAD)" \
+            --title "Pocket Pip para Google Play (${GITHUB_REF_NAME})" \
+            --notes "Paquete .aab para Play Console (compilación #${GITHUB_RUN_NUMBER}). Se sube solo desde main si están la llave de subida y la cuenta de servicio."
+
+      - name: Subir a Google Play
+        id: subir
+        if: github.ref == 'refs/heads/main' && env.HAS_KEY == 'true' && env.HAS_PLAY == 'true'
+        continue-on-error: true
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: nioro.pocket.pip
+          releaseFiles: dist/PocketPip.aab
+          track: ${{ inputs.track || vars.PLAY_TRACK || 'internal' }}
+          status: completed
+          whatsNewDirectory: dist
+
+      # Mientras la app no está publicada, Play solo acepta versiones en borrador.
+      - name: Subir a Google Play (como borrador)
+        if: github.ref == 'refs/heads/main' && env.HAS_KEY == 'true' && env.HAS_PLAY == 'true' && steps.subir.outcome == 'failure'
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: nioro.pocket.pip
+          releaseFiles: dist/PocketPip.aab
+          track: ${{ inputs.track || vars.PLAY_TRACK || 'internal' }}
+          status: draft
+          whatsNewDirectory: dist
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "## Pocket Pip para Google Play"
+            echo "- Paquete: release **${REL}** → PocketPip.aab"
+            [ "$HAS_KEY" = "true" ] && echo "- Firmado con la llave de subida" || echo "- ⚠️ Llave TEMPORAL (falta el secret UPLOAD_KEYSTORE_B64): no sirve para Play"
+            if [ "$HAS_PLAY" = "true" ]; then echo "- Cuenta de servicio lista (sube desde main)"; else echo "- Falta PLAY_SERVICE_ACCOUNT_JSON: la primera subida es a mano en Play Console"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
