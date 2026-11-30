@@ -1586,6 +1586,11 @@ func _solo_activa() -> void:
 		(nodos[h] as Node3D).visible = h == hab_activa
 
 func _process(dt: float) -> void:
+	var _t0 := Time.get_ticks_usec()
+	_proceso(dt)
+	Cronometro.sumar("casa", Time.get_ticks_usec() - _t0)
+
+func _proceso(dt: float) -> void:
 	t_fx += dt
 	if _ocultar_t > 0.0:
 		_ocultar_t -= dt

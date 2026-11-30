@@ -78,7 +78,7 @@ func nueva() -> Dictionary:
 		"capi_hasta": 0.0,      ## hora (unix) en que termina la capibara de 3 minutos
 		"records": {},
 		"skin": {"nave": "avellana", "cartas": "bellota", "nubes": "algodon"},   ## diseños elegidos en los minijuegos
-		"cfg": {"musica": 0.7, "efectos": 1.0, "calidad": 1, "idioma": idioma, "vibrar": true},
+		"cfg": {"musica": 0.7, "efectos": 1.0, "calidad": 1, "idioma": idioma, "vibrar": true, "ahorro": true},
 	}
 
 # ---------------- modo seguro ----------------
@@ -211,6 +211,11 @@ func marcar() -> void:
 	cambio.emit()
 
 func _process(dt: float) -> void:
+	var _t0 := Time.get_ticks_usec()
+	_proceso(dt)
+	Cronometro.sumar("estado", Time.get_ticks_usec() - _t0)
+
+func _proceso(dt: float) -> void:
 	for n in NECESIDADES:
 		var baja: float = BAJA_HORA[n] / 3600.0 * dt
 		d.nec[n] = maxf(0.0, float(d.nec[n]) - baja)
@@ -439,7 +444,8 @@ func hoy() -> String:
 	return "%04d-%02d-%02d" % [t.year, t.month, t.day]
 
 func regalo_disponible() -> bool:
-	return str(d.diario.ultimo) != hoy()
+	# solo un día posterior al último reclamo (antes, atrasar el reloj del teléfono daba otro regalo)
+	return hoy() > str(d.diario.ultimo)
 
 func dia_regalo() -> int:
 	var ult := str(d.diario.ultimo)

@@ -115,6 +115,11 @@ func _dibujar_dock() -> void:
 
 # ---------------- barra de arriba ----------------
 func _process(dt: float) -> void:
+	var _t0 := Time.get_ticks_usec()
+	_proceso(dt)
+	Cronometro.sumar("hud", Time.get_ticks_usec() - _t0)
+
+func _proceso(dt: float) -> void:
 	_pulso += dt
 	_revisar_niveles()
 	var cambio := false
@@ -718,7 +723,13 @@ func _jugar(id: String) -> void:
 	if id == "pelota":
 		cerrar_panel()
 		if main.hab != 2:
-			await main.ir_a(2)
+			main.ir_a(2)
+		# espera a que Pip llegue al patio (antes, si ya iba viajando, la pelota no aparecía)
+		var t0 := Time.get_ticks_msec()
+		while (main.modo == "viaje" or main.hab != 2) and Time.get_ticks_msec() - t0 < 6000:
+			await get_tree().process_frame
+			if main.hab != 2 and main.modo != "viaje":
+				main.ir_a(2)
 		main.jugar_pelota()
 		return
 	if Estado.nec("energia") < 10.0:
@@ -887,6 +898,7 @@ func _armar_ajustes() -> void:
 		["Gráficos", "calidad", [["Baja", 0], ["Media", 1], ["Alta", 2]]],
 		["Idioma", "idioma", [["Español", "es"], ["English", "en"]]],
 		["Vibración", "vibrar", [["No", false], ["Sí", true]]],
+		["Ahorro de batería", "ahorro", [["No", false], ["Sí", true]]],
 	]
 	for f in filas:
 		var fila := Control.new()

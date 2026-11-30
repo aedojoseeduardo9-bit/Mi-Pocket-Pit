@@ -1,5 +1,23 @@
 # Pocket Pip — revisión de errores
 
+## Versión 0.7 — Etapa 4 (antes de Google Play): batería, software y errores
+### Medición
+- Cronómetro por partes (`scripts/cronometro.gd`, modo `OJOS_GALERIA=medir`): el código del juego (Pip, casa,
+  interfaz, estado) usa **menos de 0,5 ms por cuadro**. Lo que gasta batería es **dibujar** (tarjeta gráfica).
+### Batería
+- [x] **Cuadros por segundo según lo que pasa** (Ajustes → "Ahorro de batería", activado por defecto): 60 con el
+  dedo en la pantalla, viajando, jugando, con ventanas recién abiertas o en la intro; 30 con Pip tranquilo (se ve
+  igual de suave); 20 durmiendo. Dibujar la mitad de cuadros es, aprox., la mitad del gasto de la tarjeta gráfica
+  cuando nadie toca la pantalla.
+- [x] El brillo de luces (glow) solo en calidad Alta: en Media costaba varias pasadas extra por cuadro.
+- [x] En segundo plano Android detiene el juego; la partida se guarda al salir.
+### Errores corregidos
+- [x] Atrasar el reloj del teléfono permitía volver a reclamar el regalo diario.
+- [x] Con el panel de Decorar abierto, deslizar arriba cambiaba de habitación con el panel abierto (mostraba la
+  decoración de la habitación anterior y se podía probar en la nueva). Ahora no se puede deslizar con paneles o
+  ventanas abiertas, y si Pip viaja, el panel de Decorar se cierra.
+- [x] "Pelota" desde Juegos no aparecía si Pip ya iba caminando.
+
 ## Versión 0.6.2
 - [x] **Pip desaparecía al pasar a la cocina** (y volvía al jugar a la pelota). Pasaba si Pip estaba durmiendo o
   yendo a la cama: la animación de despertar lo devolvía al centro del cuarto 0,6 s después y pisaba el viaje, así
