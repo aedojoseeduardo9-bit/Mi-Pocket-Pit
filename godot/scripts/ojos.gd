@@ -515,6 +515,9 @@ func _galeria() -> void:
 			await foto("regalo_nivel_%d" % n)
 		main.hud.cerrar_modal()
 		return
+	if OS.get_environment("OJOS_GALERIA") == "ficha":
+		await _ficha()
+		return
 	if OS.get_environment("OJOS_GALERIA") == "dormir":
 		await _prueba_dormir_y_viajar()
 		return
@@ -679,3 +682,89 @@ func _prueba_ahorro() -> void:
 	ok(Engine.max_fps == 60, "sin ahorro de batería: siempre 60 cuadros/s (%d)" % Engine.max_fps)
 	Estado.poner_cfg("ahorro", true)
 	await _esperar(1.0)
+
+
+## Capturas para la ficha de Google Play (correr con OJOS_RES=1080x1920 OJOS_GALERIA=ficha).
+func _ficha() -> void:
+	main.hud.mostrar_niveles = false
+	Estado.d.nivel = 12
+	for n in range(2, 13):
+		Estado._dar_regalos(n)
+	Estado.d.bellotas = 2480
+	for k in Estado.d.nec:
+		Estado.d.nec[k] = 82.0
+	main.hud.refrescar()
+	# 1. habitación con un traje exclusivo y decoración linda
+	Estado.poner_deco("habitacion", "cama", "arcoiris")
+	Estado.poner_deco("habitacion", "pared", "estrellas_durazno")
+	Estado.poner_deco("habitacion", "alfombra", "estrella")
+	Estado.poner_deco("habitacion", "lampara", "luna")
+	for s in Estado.cat.deco.habitacion:
+		main.casa.rearmar("habitacion", s)
+	_vestir({"cabeza": "corona_oro", "cuello": "bufanda_nova"})
+	await _ir(1)
+	main.pip.hacer("saludo")
+	await _esperar(1.2)
+	await foto("ficha_1_habitacion")
+	# 2. cocina comiendo
+	_vestir({"cabeza": "chef", "cuello": "bufanda_nova"})
+	await _ir(0)
+	await _esperar(0.8)
+	main.alimentar("fresa", Vector2(420, 1700))
+	await _esperar(1.0)
+	await foto("ficha_2_cocina")
+	# 3. armario con trajes
+	_vestir({"traje": "astronauta_nova"})
+	await _ir(1)
+	main.hud.abrir_panel("armario")
+	await _esperar(1.2)
+	await foto("ficha_3_armario")
+	main.hud.cerrar_panel()
+	# 4. patio con la pelota
+	_vestir({"cabeza": "gorra_azul", "ojos": "lentes_sol_rojo", "cuello": "bufanda_nova"})
+	Estado.poner_deco("patio", "arbol", "cerezo")
+	Estado.poner_deco("patio", "pasto", "primavera")
+	for s in Estado.cat.deco.patio:
+		main.casa.rearmar("patio", s)
+	await _ir(2)
+	main.jugar_pelota()
+	await _esperar(0.9)
+	main.toques_pelota = 12
+	await foto("ficha_4_patio")
+	while main.modo == "pelota":
+		await _esperar(0.2)
+	# 5. decorar
+	await _ir(3)
+	main.hud.abrir_panel("decorar")
+	await _esperar(1.2)
+	await foto("ficha_5_decorar")
+	main.hud.cerrar_panel()
+	await _esperar(0.6)
+	# 6. minijuego
+	Estado.d.skin["nave"] = "dorado"
+	main.hud._jugar("cohete")
+	var mj: Minijuego = main.hud.juego
+	await _esperar(2.4)
+	for k in 12:
+		if mj.ry > mj.size.y * 0.42:
+			mj.rv = -620.0
+		for r in mj.rocas:
+			r[1] = mj.ry
+		await _esperar(0.12)
+	mj.puntos = 23
+	await foto("ficha_6_cohete")
+	mj.fin = true
+	mj.terminado.emit("cohete", 0, 0)
+	await _esperar(0.5)
+	# 7. regalo de nivel
+	await _ir(1)
+	main.hud.abrir_regalo_nivel(10)
+	await _esperar(1.0)
+	await foto("ficha_7_regalo")
+	main.hud.cerrar_modal()
+	# 8. capibara
+	_vestir({"cabeza": "flor_rosa"})
+	Estado.d.capi_hasta = Time.get_unix_time_from_system() + 900.0
+	main._revisar_forma()
+	await _esperar(1.5)
+	await foto("ficha_8_capibara")
