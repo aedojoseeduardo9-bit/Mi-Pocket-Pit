@@ -451,6 +451,7 @@ func _correr() -> void:
 	ok(Estado.d.durmiendo, "se recuerda que Pip quedó durmiendo")
 	main.apagar_luz(false)
 	await _esperar(1.0)
+	await _prueba_dormir_y_viajar()
 	_terminar()
 
 func _terminar() -> void:
@@ -510,6 +511,9 @@ func _galeria() -> void:
 			await _esperar(0.7)
 			await foto("regalo_nivel_%d" % n)
 		main.hud.cerrar_modal()
+		return
+	if OS.get_environment("OJOS_GALERIA") == "dormir":
+		await _prueba_dormir_y_viajar()
 		return
 	if OS.get_environment("OJOS_GALERIA") == "medir":
 		for i in [1, 0, 2, 3]:
@@ -598,3 +602,18 @@ func _medir(nombre: String) -> String:
 		top += " %d:%s" % [pesos[k][0], pesos[k][1]]
 	informe.append("PESADAS " + nombre + top)
 	return "MEDIDA %s: %d llamadas de dibujo, %d objetos, %d triángulos | piezas 3D %d (visibles %d, con sombra %d)" % [nombre, dc, ob, pr, mal, visibles, sombra]
+
+## Pip dormido (o yendo a la cama) y cambias de habitación: debe llegar a la nueva, de pie en el suelo.
+## (Error reportado: al pasar a la cocina Pip desaparecía; se quedaba en la cama del cuarto.)
+func _prueba_dormir_y_viajar() -> void:
+	for espera in [1.3, 0.3]:
+		await _ir(1)
+		await _esperar(0.5)
+		main.apagar_luz(true)
+		await _esperar(espera)
+		main.ir_a(0)
+		await _esperar(2.8)
+		var pp: Vector3 = main.pip.position
+		ok(absf(pp.x - main.casa.centro(0)) < 0.05 and absf(pp.y) < 0.05 and absf(pp.z) < 0.05 and main.hab == 0,
+			"Pip dormido y vas a la cocina: llega a la cocina (%.2f, %.2f, %.2f)" % [pp.x, pp.y, pp.z])
+		await foto("dormir_y_cocina")
